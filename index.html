@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>자원봉사대장 관리자</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root { --navy:#1f2a44; --gold:#c9a227; --bg:#f4f5f8; --line:#e3e6ee; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:'Noto Sans KR',sans-serif; background:var(--bg); color:#222; font-size:14px; }
+
+  header { background:var(--navy); color:#fff; display:flex; align-items:center; justify-content:space-between; padding:12px 16px; gap:8px; flex-wrap:wrap; }
+  header h1 { font-size:18px; }
+  header h1 span { color:var(--gold); }
+  .hright { display:flex; align-items:center; gap:8px; font-size:13px; flex-wrap:wrap; }
+
+  .btn { border:1px solid var(--navy); background:#fff; color:var(--navy); border-radius:8px; padding:7px 12px; font-family:inherit; font-size:13px; font-weight:500; cursor:pointer; }
+  .btn:disabled { opacity:.5; cursor:default; }
+  .btn.primary { background:var(--navy); color:#fff; }
+  .btn.gold { background:var(--gold); border-color:var(--gold); color:var(--navy); }
+  .btn.danger { border-color:#e6a1a1; color:#c0392b; }
+  .btn.small { padding:4px 9px; font-size:12px; }
+  header .btn { background:transparent; color:#fff; border-color:rgba(255,255,255,.6); }
+
+  main { max-width:1250px; margin:16px auto; padding:0 12px; }
+  .card { background:#fff; border-radius:12px; padding:16px; box-shadow:0 1px 4px rgba(0,0,0,.06); }
+
+  .filters { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px; }
+  .filters label { font-size:13px; color:#555; display:flex; align-items:center; gap:4px; }
+  select, input[type=month], input[type=text], input[type=date], input[type=time], textarea {
+    border:1px solid #ccd; border-radius:8px; padding:7px 9px; font-family:inherit; font-size:13px; background:#fff;
+  }
+  .actions { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+
+  .stats { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px; }
+  .stat { background:#eef1f7; border-radius:10px; padding:10px 16px; min-width:110px; }
+  .stat b { display:block; font-size:22px; color:var(--navy); }
+  .stat small { color:#667; }
+
+  .table-wrap { overflow:auto; max-height:65vh; border:1px solid var(--line); border-radius:8px; }
+  table { border-collapse:collapse; width:100%; min-width:1150px; }
+  th { background:var(--navy); color:#fff; position:sticky; top:0; padding:9px 6px; font-weight:500; font-size:13px; white-space:nowrap; z-index:1; }
+  td { border-bottom:1px solid var(--line); padding:8px 6px; text-align:center; font-size:13px; }
+  td.left { text-align:left; }
+  td.nowrap { white-space:nowrap; }
+  tr:hover td { background:#fafbfd; }
+  .tag { display:inline-block; background:#eceef3; border-radius:10px; padding:2px 8px; font-size:12px; white-space:nowrap; }
+  .empty { padding:30px; text-align:center; color:#999; }
+
+  #loginView { max-width:380px; margin:80px auto; text-align:center; }
+  #loginView h2 { color:var(--navy); margin-bottom:8px; }
+  #loginView p { color:#666; margin-bottom:20px; line-height:1.6; }
+  #loginMsg { color:#c0392b !important; margin-top:14px; margin-bottom:0 !important; }
+
+  .hidden { display:none !important; }
+
+  .overlay { position:fixed; inset:0; background:rgba(0,0,0,.4); display:flex; align-items:center; justify-content:center; padding:16px; z-index:10; }
+  .modal { background:#fff; border-radius:14px; padding:20px; width:100%; max-width:540px; max-height:90vh; overflow:auto; }
+  .modal h3 { color:var(--navy); margin-bottom:14px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .grid .full { grid-column:1 / -1; }
+  .grid label { display:flex; flex-direction:column; gap:4px; font-size:12px; color:#555; }
+  .grid label.check { flex-direction:row; align-items:center; gap:6px; font-size:13px; }
+  .grid input, .grid select, .grid textarea { width:100%; }
+  .grid input[type=checkbox] { width:auto; }
+  .modal .foot { display:flex; justify-content:flex-end; gap:8px; margin-top:16px; }
+
+  #toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--navy); color:#fff; padding:10px 18px; border-radius:20px; font-size:13px; z-index:20; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>📒 자원봉사<span>대장</span></h1>
+  <div class="hright">
+    <span id="who"></span>
+    <button class="btn hidden" id="sheetBtn">시트 열기</button>
+    <button class="btn hidden" id="logoutBtn">로그아웃</button>
+  </div>
+</header>
+
+<!-- 로그인 화면 -->
+<div id="loginView" class="card">
+  <h2>관리자 로그인</h2>
+  <p>기관 구글 계정으로 로그인해 주세요.<br>등록된 관리자만 이용할 수 있어요.</p>
+  <button class="btn primary" id="loginBtn">Google 계정으로 로그인</button>
+  <p id="loginMsg"></p>
+</div>
+
+<!-- 기록 화면 -->
+<main id="appView" class="hidden">
+  <div class="card">
+    <div class="filters">
+      <label>월 <input type="month" id="fMonth"></label>
+      <label>부서 <select id="fDept"></select></label>
+      <label>소속 <select id="fAffil"></select></label>
+      <label>구분 <select id="fType"></select></label>
+      <label><input type="checkbox" id="fVms"> VMS 미입력만</label>
+      <input type="text" id="fSearch" placeholder="이름·활동 검색">
+    </div>
+
+    <div class="actions">
+      <button class="btn" id="refreshBtn">새로고침</button>
+      <button class="btn" id="csvBtn">CSV 내려받기</button>
+      <button class="btn gold" id="addBtn">+ 기록 추가</button>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><b id="sCount">0</b><small>연인원(건)</small></div>
+      <div class="stat"><b id="sPeople">0</b><small>실인원</small></div>
+      <div class="stat"><b id="sTime">0:00</b><small>활동시간</small></div>
+      <div class="stat"><b id="sVms">0</b><small>VMS 미입력</small></div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>날짜</th><th>시간</th><th>활동</th><th>이름</th><th>생년월일</th>
+            <th>소속</th><th>부서</th><th>활동내용</th><th>구분</th><th>VMS ID</th>
+            <th>동의</th><th>VMS 입력</th><th>비고</th><th></th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<!-- 추가·수정 창 -->
+<div class="overlay hidden" id="modal">
+  <div class="modal">
+    <h3 id="mTitle">기록 수정</h3>
+    <div class="grid">
+      <label>날짜 *<input type="date" id="mDate"></label>
+      <label>이름 *<input type="text" id="mName"></label>
+      <label>시작 시간<input type="time" id="mStart"></label>
+      <label>종료 시간<input type="time" id="mEnd"></label>
+      <label>생년월일 (6자리)<input type="text" id="mBirth" maxlength="6" inputmode="numeric" placeholder="예: 650507"></label>
+      <label>소속<input type="text" id="mAffil" list="listAffil"></label>
+      <label>부서<input type="text" id="mDept" list="listDept"></label>
+      <label>구분<input type="text" id="mType" list="listType"></label>
+      <label class="full">활동내용<input type="text" id="mContent"></label>
+      <label>VMS ID<input type="text" id="mVmsId"></label>
+      <label>동의
+        <select id="mAgree">
+          <option value=""></option>
+          <option value="Y">Y</option>
+          <option value="N">N</option>
+        </select>
+      </label>
+      <label class="full check"><input type="checkbox" id="mVmsDone"> VMS 입력 완료</label>
+      <label class="full">비고<textarea id="mMemo" rows="2"></textarea></label>
+    </div>
+    <div class="foot">
+      <button class="btn" id="cancelBtn">취소</button>
+      <button class="btn primary" id="saveBtn">저장</button>
+    </div>
+  </div>
+</div>
+
+<datalist id="listAffil"></datalist>
+<datalist id="listDept"></datalist>
+<datalist id="listType"></datalist>
+
+<div id="toast" class="hidden"></div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import {
+    getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut
+  } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+  /* ★★★ 여기 3가지만 바꾸세요 ★★★ */
+  const firebaseConfig = {
+    apiKey: "AIzaSyDgsAciHYE8SKtow9i-pJQRmq_X2bbfY_U",
+    authDomain: "wknd-ad596.firebaseapp.com",
+    projectId: "wknd-ad596",
+    storageBucket: "wknd-ad596.firebasestorage.app",
+    messagingSenderId: "760276719456",
+    appId: "1:760276719456:web:0d27b706cca568fa077005"
+  };
+  const GAS_URL = "https://script.google.com/macros/s/AKfycbyhzjQtDhfK8roM8CalG40nCwroM1MveqVSjSRA-jYZde-cQLkE0PX9ab9aAO20PMJg/exec";
+  const SHEET_URL = ""; // (선택) 테스트 시트 주소를 넣으면 [시트 열기] 버튼이 생겨요
+  /* ★★★★★★★★★★★★★★★★★★★★★ */
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ hd: "sillym.or.kr", prompt: "select_account" });
+
+  let records = [];
+  let editingId = null;
+  const $ = (id) => document.getElementById(id);
+
+  /* ---------- 공통 도구 ---------- */
+  function esc(s) {
+    return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+  }
+  let toastTimer;
+  function toast(msg, ms = 2200) {
+    const t = $("toast");
+    t.textContent = msg;
+    t.classList.remove("hidden");
+    clearTimeout(toastTimer);
+    if (ms) toastTimer = setTimeout(() => t.classList.add("hidden"), ms);
+  }
+  function toMin(t) {
+    const m = String(t || "").match(/^(\d{1,2}):(\d{2})/);
+    return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+  }
+  function minutes(r) {
+    const s = toMin(r.start), e = toMin(r.end);
+    if (s === null || e === null) return 0;
+    return Math.max(0, e - s);
+  }
+  function fmtMin(m) {
+    return Math.floor(m / 60) + ":" + String(m % 60).padStart(2, "0");
+  }
+  function fmtDate(d) {
+    const m = String(d || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    return m ? `${m[1]}. ${Number(m[2])}. ${Number(m[3])}` : esc(d);
+  }
+  function thisMonth() {
+    const d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+  }
+
+  /* ---------- 앱스크립트와 통신 ---------- */
+  async function api(action, data = {}) {
+    const user = auth.currentUser;
+    if (!user) throw new Error("로그인이 필요해요.");
+    const idToken = await user.getIdToken();
+    const res = await fetch(GAS_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ action, idToken, ...data })
+    });
+    const json = await res.json();
+    if (!json.ok) throw new Error(json.error || "오류가 발생했어요.");
+    return json;
+  }
+
+  /* ---------- 로그인 ---------- */
+  $("loginBtn").onclick = async () => {
+    $("loginMsg").textContent = "";
+    try {
+      await signInWithPopup(auth, provider);
+    } catch (e) {
+      $("loginMsg").textContent = "로그인 실패: " + e.message;
+    }
+  };
+  $("logoutBtn").onclick = () => signOut(auth);
+  $("sheetBtn").onclick = () => window.open(SHEET_URL, "_blank");
+
+  onAuthStateChanged(auth, async (user) => {
+    if (!user) {
+      $("appView").classList.add("hidden");
+      $("loginView").classList.remove("hidden");
+      $("sheetBtn").classList.add("hidden");
+      $("logoutBtn").classList.add("hidden");
+      $("who").textContent = "";
+      return;
+    }
+    $("who").textContent = user.email;
+    $("logoutBtn").classList.remove("hidden");
+    $("loginBtn").disabled = true;
+    try {
+      await loadRecords();
+      $("loginView").classList.add("hidden");
+      $("appView").classList.remove("hidden");
+      if (SHEET_URL.startsWith("http")) $("sheetBtn").classList.remove("hidden");
+    } catch (e) {
+      $("loginMsg").textContent = e.message;
+      $("loginView").classList.remove("hidden");
+      $("appView").classList.add("hidden");
+    }
+    $("loginBtn").disabled = false;
+  });
+
+  /* ---------- 불러오기 ---------- */
+  async function loadRecords() {
+    toast("불러오는 중...", 0);
+    try {
+      const r = await api("list");
+      records = r.records || [];
+      buildOptions();
+      render();
+      toast(`${records.length}건 불러왔어요`);
+    } catch (e) {
+      toast("불러오기 실패", 1500);
+      throw e;
+    }
+  }
+
+  function uniq(key) {
+    return [...new Set(records.map((r) => r[key]).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ko"));
+  }
+  function fillSelect(sel, values) {
+    const cur = sel.value;
+    sel.innerHTML = '<option value="">전체</option>' + values.map((v) => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
+    if (values.includes(cur)) sel.value = cur;
+  }
+  function fillList(dl, values) {
+    dl.innerHTML = values.map((v) => `<option value="${esc(v)}">`).join("");
+  }
+  function buildOptions() {
+    fillSelect($("fDept"), uniq("dept"));
+    fillSelect($("fAffil"), uniq("affil"));
+    fillSelect($("fType"), uniq("type"));
+    fillList($("listDept"), uniq("dept"));
+    fillList($("listAffil"), uniq("affil"));
+    fillList($("listType"), uniq("type"));
+  }
+
+  /* ---------- 필터 ---------- */
+  function filtered() {
+    const m = $("fMonth").value;
+    const d = $("fDept").value;
+    const a = $("fAffil").value;
+    const t = $("fType").value;
+    const v = $("fVms").checked;
+    const s = $("fSearch").value.trim();
+    return records
+      .filter((r) =>
+        (!m || r.date.startsWith(m)) &&
+        (!d || r.dept === d) &&
+        (!a || r.affil === a) &&
+        (!t || r.type === t) &&
+        (!v || !r.vmsDone) &&
+        (!s || r.name.includes(s) || r.content.includes(s))
+      )
+      .sort((x, y) => (x.date + x.start).localeCompare(y.date + y.start));
+  }
+
+  /* ---------- 화면 그리기 ---------- */
+  function render() {
+    const rows = filtered();
+
+    $("sCount").textContent = rows.length;
+    $("sPeople").textContent = new Set(rows.map((r) => r.name + "|" + r.birth)).size;
+    $("sTime").textContent = fmtMin(rows.reduce((sum, r) => sum + minutes(r), 0));
+    $("sVms").textContent = rows.filter((r) => !r.vmsDone).length;
+
+    if (!rows.length) {
+      $("tbody").innerHTML = '<tr><td colspan="14" class="empty">조건에 맞는 기록이 없어요.</td></tr>';
+      return;
+    }
+    $("tbody").innerHTML = rows.map((r) => `
+      <tr>
+        <td class="nowrap">${fmtDate(r.date)}</td>
+        <td class="nowrap">${esc(r.start)}~${esc(r.end)}</td>
+        <td>${fmtMin(minutes(r))}</td>
+        <td class="nowrap">${esc(r.name)}</td>
+        <td>${esc(r.birth)}</td>
+        <td>${esc(r.affil)}</td>
+        <td>${esc(r.dept)}</td>
+        <td class="left">${esc(r.content)}</td>
+        <td>${r.type ? `<span class="tag">${esc(r.type)}</span>` : ""}</td>
+        <td>${esc(r.vmsId)}</td>
+        <td>${esc(r.agree)}</td>
+        <td><input type="checkbox" class="vms" data-id="${esc(r.id)}" ${r.vmsDone ? "checked" : ""}></td>
+        <td class="left">${esc(r.memo)}</td>
+        <td class="nowrap">
+          <button class="btn small edit" data-id="${esc(r.id)}">수정</button>
+          <button class="btn small danger del" data-id="${esc(r.id)}">삭제</button>
+        </td>
+      </tr>`).join("");
+  }
+
+  ["fMonth", "fDept", "fAffil", "fType", "fVms"].forEach((id) => $(id).addEventListener("change", render));
+  $("fSearch").addEventListener("input", render);
+  $("refreshBtn").onclick = () => loadRecords().catch((e) => alert(e.message));
+
+  /* ---------- 표 안의 버튼 ---------- */
+  $("tbody").addEventListener("click", async (e) => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    const id = btn.dataset.id;
+
+    if (btn.classList.contains("edit")) {
+      openModal(id);
+    }
+    if (btn.classList.contains("del")) {
+      const r = records.find((x) => x.id === id);
+      if (!confirm(`${r ? r.name + "님의 " + fmtDate(r.date) + " " : ""}기록을 삭제할까요?\n(스프레드시트에서도 삭제돼요)`)) return;
+      btn.disabled = true;
+      try {
+        await api("delete", { id });
+        records = records.filter((x) => x.id !== id);
+        render();
+        toast("삭제했어요");
+      } catch (err) {
+        alert(err.message);
+        btn.disabled = false;
+      }
+    }
+  });
+
+  $("tbody").addEventListener("change", async (e) => {
+    if (!e.target.classList.contains("vms")) return;
+    const box = e.target;
+    const r = records.find((x) => x.id === box.dataset.id);
+    if (!r) return;
+    box.disabled = true;
+    try {
+      const res = await api("save", { record: { ...r, vmsDone: box.checked } });
+      Object.assign(r, res.record);
+      render();
+      toast(box.checked ? "VMS 입력 완료로 표시했어요" : "VMS 미입력으로 바꿨어요");
+    } catch (err) {
+      alert(err.message);
+      box.checked = !box.checked;
+      box.disabled = false;
+    }
+  });
+
+  /* ---------- 추가·수정 창 ---------- */
+  const fields = {
+    mDate: "date", mName: "name", mStart: "start", mEnd: "end", mBirth: "birth",
+    mAffil: "affil", mDept: "dept", mType: "type", mContent: "content",
+    mVmsId: "vmsId", mAgree: "agree", mMemo: "memo"
+  };
+
+  function openModal(id) {
+    editingId = id || null;
+    const r = id ? records.find((x) => x.id === id) : {};
+    $("mTitle").textContent = id ? "기록 수정" : "기록 추가";
+    Object.entries(fields).forEach(([el, key]) => ($(el).value = (r && r[key]) || ""));
+    $("mVmsDone").checked = !!(r && r.vmsDone);
+    if (!id) $("mDate").value = new Date().toISOString().slice(0, 10);
+    $("modal").classList.remove("hidden");
+  }
+  function closeModal() {
+    $("modal").classList.add("hidden");
+    editingId = null;
+  }
+  $("addBtn").onclick = () => openModal(null);
+  $("cancelBtn").onclick = closeModal;
+  $("modal").addEventListener("click", (e) => { if (e.target.id === "modal") closeModal(); });
+
+  $("saveBtn").onclick = async () => {
+    const rec = { id: editingId };
+    Object.entries(fields).forEach(([el, key]) => (rec[key] = $(el).value.trim()));
+    rec.vmsDone = $("mVmsDone").checked;
+
+    if (!rec.date || !rec.name) {
+      alert("날짜와 이름은 꼭 입력해 주세요.");
+      return;
+    }
+    if (rec.start && rec.end && toMin(rec.end) < toMin(rec.start)) {
+      alert("종료 시간이 시작 시간보다 빨라요.");
+      return;
+    }
+
+    $("saveBtn").disabled = true;
+    try {
+      const res = await api("save", { record: rec });
+      const i = records.findIndex((x) => x.id === res.record.id);
+      if (i >= 0) records[i] = res.record;
+      else records.push(res.record);
+      closeModal();
+      buildOptions();
+      render();
+      toast("저장했어요");
+    } catch (err) {
+      alert(err.message);
+    }
+    $("saveBtn").disabled = false;
+  };
+
+  /* ---------- CSV 내려받기 ---------- */
+  $("csvBtn").onclick = () => {
+    const rows = filtered();
+    const head = ["날짜", "시작", "종료", "활동시간", "이름", "생년월일", "소속", "부서", "활동내용", "구분", "VMS ID", "동의", "VMS 입력", "비고"];
+    const lines = [head, ...rows.map((r) => [
+      r.date, r.start, r.end, fmtMin(minutes(r)), r.name, r.birth, r.affil, r.dept,
+      r.content, r.type, r.vmsId, r.agree, r.vmsDone ? "Y" : "", r.memo
+    ])].map((cols) => cols.map((c) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(","));
+
+    const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `자원봉사기록_${$("fMonth").value || "전체"}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+
+  $("fMonth").value = thisMonth();
+</script>
+</body>
+</html>
