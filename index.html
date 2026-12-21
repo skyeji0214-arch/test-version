@@ -51,7 +51,7 @@
   #loginView { max-width:380px; margin:80px auto; text-align:center; }
   #loginView h2 { color:var(--navy); margin-bottom:8px; }
   #loginView p { color:#666; margin-bottom:20px; line-height:1.6; }
-  #loginMsg { color:#c0392b !important; margin-top:14px; margin-bottom:0 !important; }
+  #loginMsg { color:#c0392b; margin-top:14px; margin-bottom:0 !important; }
 
   .hidden { display:none !important; }
 
@@ -248,10 +248,10 @@
     if (loggingIn) return; // 두 번 눌러도 창이 하나만 뜨게
     loggingIn = true;
     $("loginBtn").disabled = true;
+    $("loginMsg").style.color = "#1f2a44";
     $("loginMsg").textContent = "로그인 창에서 계정을 선택해 주세요...";
     try {
       await signInWithPopup(auth, provider);
-      $("loginMsg").textContent = "";
     } catch (e) {
       const code = e.code || "";
       const msg = {
@@ -261,6 +261,7 @@
         "auth/unauthorized-domain": "이 주소가 파이어베이스에 등록되지 않았어요. Authentication → 설정 → 승인된 도메인에 추가해 주세요.",
         "auth/operation-not-allowed": "파이어베이스에서 Google 로그인이 꺼져 있어요. Authentication → 로그인 방법에서 Google을 사용 설정해 주세요."
       }[code];
+      $("loginMsg").style.color = "#c0392b";
       $("loginMsg").textContent = msg || ("로그인 실패: " + (code || e.message));
     }
     loggingIn = false;
@@ -281,13 +282,17 @@
     $("who").textContent = user.email;
     $("logoutBtn").classList.remove("hidden");
     $("loginBtn").disabled = true;
+    $("loginMsg").style.color = "#1f2a44";
+    $("loginMsg").textContent = user.email + " 계정으로 확인 중이에요...";
     try {
       await loadRecords();
+      $("loginMsg").textContent = "";
       $("loginView").classList.add("hidden");
       $("appView").classList.remove("hidden");
       if (SHEET_URL.startsWith("http")) $("sheetBtn").classList.remove("hidden");
     } catch (e) {
-      $("loginMsg").textContent = e.message;
+      $("loginMsg").style.color = "#c0392b";
+      $("loginMsg").textContent = e.message + " (다른 계정으로 바꾸려면 오른쪽 위 [로그아웃]을 누르세요)";
       $("loginView").classList.remove("hidden");
       $("appView").classList.add("hidden");
     }
