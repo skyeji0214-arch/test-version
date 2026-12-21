@@ -188,7 +188,7 @@
   const app = initializeApp(firebaseConfig);
   const auth = getAuth(app);
   const provider = new GoogleAuthProvider();
-  provider.setCustomParameters({ hd: "sillym.or.kr", prompt: "select_account" });
+  provider.setCustomParameters({ prompt: "select_account" });
 
   let records = [];
   let editingId = null;
