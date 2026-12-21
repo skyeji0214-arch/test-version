@@ -243,13 +243,28 @@
   }
 
   /* ---------- 로그인 ---------- */
+  let loggingIn = false;
   $("loginBtn").onclick = async () => {
-    $("loginMsg").textContent = "";
+    if (loggingIn) return; // 두 번 눌러도 창이 하나만 뜨게
+    loggingIn = true;
+    $("loginBtn").disabled = true;
+    $("loginMsg").textContent = "로그인 창에서 계정을 선택해 주세요...";
     try {
       await signInWithPopup(auth, provider);
+      $("loginMsg").textContent = "";
     } catch (e) {
-      $("loginMsg").textContent = "로그인 실패: " + e.message;
+      const code = e.code || "";
+      const msg = {
+        "auth/cancelled-popup-request": "로그인 창이 겹쳐서 취소됐어요. 버튼을 한 번만 눌러 주세요.",
+        "auth/popup-closed-by-user": "로그인 창이 닫혔어요. 다시 눌러 주세요.",
+        "auth/popup-blocked": "팝업이 차단됐어요. 주소창 오른쪽의 팝업 차단 아이콘을 눌러 '항상 허용'으로 바꿔 주세요.",
+        "auth/unauthorized-domain": "이 주소가 파이어베이스에 등록되지 않았어요. Authentication → 설정 → 승인된 도메인에 추가해 주세요.",
+        "auth/operation-not-allowed": "파이어베이스에서 Google 로그인이 꺼져 있어요. Authentication → 로그인 방법에서 Google을 사용 설정해 주세요."
+      }[code];
+      $("loginMsg").textContent = msg || ("로그인 실패: " + (code || e.message));
     }
+    loggingIn = false;
+    $("loginBtn").disabled = false;
   };
   $("logoutBtn").onclick = () => signOut(auth);
   $("sheetBtn").onclick = () => window.open(SHEET_URL, "_blank");
